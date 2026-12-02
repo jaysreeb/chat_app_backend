@@ -135,3 +135,9 @@ docker-compose.yml
 
 Building the WebSocket layer made me think about how the server associates a connection with a user and what happens when that user disconnects. I also had to work through refresh-token storage and revocation, and I am now adding automated tests around the HTTP routes. 
 The next areas I want to improve are offline-message delivery, test isolation, pagination for message history, structured logging, and rate limiting.
+
+## REsources
+
+1. https://websocket.org/guides/heartbeat/
+2.
+3.

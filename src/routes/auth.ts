@@ -59,12 +59,11 @@ router.post('/login',async(req: Request, res: Response) =>{
     const query = await pool.query(`SELECT id, email, password_hashed, username FROM users WHERE email = $1`,[email]);
     const user = query.rows[0];
     
-    const isMatch = await bcrypt.compare(password, user.password_hashed);
-
     if(!user){
       return res.status(401).json({error: "Invalid email or password"})
     }
-
+    
+    const isMatch = await bcrypt.compare(password, user.password_hashed);
     
     if(!isMatch){
       return res.status(401).json({error:"Invalid email or password"});
@@ -114,7 +113,7 @@ router.post('/login',async(req: Request, res: Response) =>{
       },
     });
 
-  } catch (error) {
+  }catch (error) {
     console.error('Login failed:', error);
     return res.status(500).json({error:"Internal Server Error"})    
   }
@@ -167,7 +166,10 @@ router.post('/refresh', async(req: Request, res:Response) =>{
     [oldTokenHash, decoded.userId]);
 
     if(result.rows.length === 0){
-      await client.query('ROLLBACK');      
+      await client.query('ROLLBACK');
+      return res.status(401).json({
+        error: 'Invalid or revoked refresh token'
+      });      
     }
     const user = result.rows[0];
 

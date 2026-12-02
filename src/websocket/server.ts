@@ -46,9 +46,16 @@ export function initWebSocketServer(server:Server){
         }
         try {
             const decoded = jwt.verify(token, secret) as UserPayload;
-            if(!decoded || typeof decoded.userId !== 'number' || typeof decoded.email !== 'string' || typeof decoded.username !== 'string'){
-                throw new Error(' Invalid payload');
-            }
+            if(!decoded || 
+                typeof decoded.userId !== 'number' || 
+                !Number.isInteger(decoded.userId) || 
+                decoded.userId <= 0||
+                typeof decoded.email !== 'string' || 
+                typeof decoded.username !== 'string')
+                {
+                    throw new Error(' Invalid payload');
+                }
+
             req.user = decoded;
             wss.handleUpgrade(req, socket, head, (ws) => {
                 wss.emit('connection', ws, req);
@@ -83,15 +90,22 @@ export function initWebSocketServer(server:Server){
         const {userId, email, username} = user;
 
         const existingClient = clients.get(userId);
+
         if(existingClient){
             existingClient.socket.close(4002, 'Connected from another location');
         }
+
         clients.set(userId, {userId, email, username, socket, isAlive: true});
         console.log(`User ${email} connected. Online: ${clients.size}`);
+
         socket.on('pong', () => {
             const client = clients.get(userId);
-            if (client) client.isAlive = true;
+            if (client?.socket === socket)
+                {
+                    client.isAlive = true;
+                }
         });
+
         socket.send(JSON.stringify({
             type: 'connected',
             message: 'connected Successfully',
@@ -99,6 +113,7 @@ export function initWebSocketServer(server:Server){
         //Safely deliver offline messages
         try {
             const undelivered = await getUndeliveredMessages(userId);
+
             if (undelivered.length > 0 && socket.readyState === WebSocket.OPEN){
                 for(const msg of undelivered){
                     socket.send(JSON.stringify({
@@ -109,6 +124,7 @@ export function initWebSocketServer(server:Server){
                         content:msg.content,
                         timeStamp:msg.created_at,
                     }));
+
                     await markDelivered(msg.id);
                 }
                 socket.send(JSON.stringify({
@@ -167,6 +183,7 @@ async function handleMessage(senderId: number, msg: IncomingTexts){
         sender.socket.send(JSON.stringify({ type: 'error', message: 'Cannot send message to yourself' }));
         return;
     }
+
     try{
         const messageId = await saveMessage(senderId, msg.to, msg.content);
         const recipient = clients.get(msg.to);
