@@ -5,7 +5,6 @@ import bcrypt from "bcrypt";
 import pool from '../db';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import crypto from 'crypto';
-import { error } from 'console';
 
 const router = express.Router();
 
@@ -46,8 +45,6 @@ router.post('/register', async(req: Request, res: Response) =>{
     return res.status(500).json({message: "Internal Server Error"});
   }
 });
-
-
 
 router.post('/login',async(req: Request, res: Response) =>{
   const {email, password} = req.body;
@@ -118,7 +115,6 @@ router.post('/login',async(req: Request, res: Response) =>{
     return res.status(500).json({error:"Internal Server Error"})    
   }
 });
-
 
 // TODO: Fix the errors and do the workflow again. 
 

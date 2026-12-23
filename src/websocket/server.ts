@@ -121,7 +121,7 @@ export function initWebSocketServer(server:Server){
                         type:'message',
                         id:msg.id,
                         from: msg.sender_id,
-                        content:msg.content,
+                        content:msg.chat_content,
                         timeStamp:msg.created_at,
                     }));
 
