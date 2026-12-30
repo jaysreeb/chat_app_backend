@@ -3,18 +3,27 @@ import { IncomingMessage } from 'http';
 import { Server } from 'http';
 import jwt from 'jsonwebtoken';
 import { markDelivered, saveMessage, getUndeliveredMessages} from './messageService';
+import {
+    UserPayload,
+    addClient,
+    removeClient,
+    getClient,
+    getAllClients,
+    getOnlineCount,
+    sendJson,
+    broadcastEvent,} from './socketManager';
 
-// --- TYPE DEFINITIONS ---
-interface UserPayload{
-    userId: number;
-    email: string;
-    username: string;
-}
+// // --- TYPE DEFINITIONS ---
+// interface UserPayload{
+//     userId: number;
+//     email: string;
+//     username: string;
+// }
 
-interface ConnectedClient extends UserPayload {
-    socket: WebSocket;
-    isAlive: boolean;  //Used for Ping/Pong heartbeat
-}
+// interface ConnectedClient extends UserPayload {
+//     socket: WebSocket;
+//     isAlive: boolean;  //Used for Ping/Pong heartbeat
+// }
 
 interface IncomingTexts {
     type: 'message';
@@ -27,8 +36,8 @@ interface AuthenticatedRequest extends IncomingMessage{
     user?: UserPayload;
 }
 
-// Global runtime Map to track active connections in RAM (O(1) lookups)
-const clients = new Map<number, ConnectedClient>();
+// // Global runtime Map to track active connections in RAM (O(1) lookups)
+// const clients = new Map<number, ConnectedClient>();
 
 export function initWebSocketServer(server:Server){    
     const wss = new WebSocketServer({noServer: true }); 
@@ -69,7 +78,7 @@ export function initWebSocketServer(server:Server){
 
     //Heartbeat interval to clean up dead/ghost connections every 30s
     const heartbeatInterval = setInterval (() =>{
-        clients.forEach((client, userId) => {
+        getAllClients().forEach((client, userId) => {
             if (!client.isAlive){
                 console.log(`Termianting ghost connection for ${userId}`);
                 client.socket.terminate();
@@ -86,30 +95,37 @@ export function initWebSocketServer(server:Server){
     });
 
     wss.on('connection', async(socket: WebSocket, req: AuthenticatedRequest) =>{
-        const user = req.user!;
-        const {userId, email, username} = user;
+        // const user = req.user!;
+        const { userId, email, username } = req.user!;
+        addClient({ userId, email, username, socket, isAlive: true });       
+        
+        // const {userId, email, username} = user;
+        // const existingClient = clients.get(userId);
 
-        const existingClient = clients.get(userId);
+        // if(existingClient){
+        //     existingClient.socket.close(4002, 'Connected from another location');
+        // }
 
-        if(existingClient){
-            existingClient.socket.close(4002, 'Connected from another location');
-        }
-
-        clients.set(userId, {userId, email, username, socket, isAlive: true});
-        console.log(`User ${email} connected. Online: ${clients.size}`);
+        // clients.set(userId, {userId, email, username, socket, isAlive: true});
+        // console.log(`User ${email} connected. Online: ${clients.size}`);
+        console.log(`User ${email} connected. Online: ${getOnlineCount()}`);
+        broadcastEvent({ type: 'user_status', userId, username, online: true }, userId);
 
         socket.on('pong', () => {
-            const client = clients.get(userId);
+            const client = getClient(userId);
             if (client?.socket === socket)
                 {
                     client.isAlive = true;
                 }
         });
-
-        socket.send(JSON.stringify({
+        // socket.send(JSON.stringify({
+        //     type: 'connected',
+        //     message: 'connected Successfully',
+        // }));
+        sendJson(socket, {
             type: 'connected',
-            message: 'connected Successfully',
-        }));
+            message: 'connected successfully',
+        });
         //Safely deliver offline messages
         try {
             const undelivered = await getUndeliveredMessages(userId);
@@ -159,7 +175,7 @@ export function initWebSocketServer(server:Server){
                     socket.send(JSON.stringify({type: 'error', message:'Invalid message payload'}));
                 }                
             } catch (error){
-                console.log('MEssage handler error:', error);
+                console.log('Message handler error:', error);
                 socket.send(JSON.stringify({type:'error', message:'Invalid JSON format'}));                
             }
         });
